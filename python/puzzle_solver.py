@@ -56,7 +56,8 @@ def solve_puzzle(state, method="astar", depth_limit=18, max_expanded=181440):
     state = tuple(state)
     if len(state) != 9 or any(type(v) is not int for v in state) or set(state) != set(GOAL):
         raise ValueError("Use the digits 0–8 exactly once.")
-    if method not in {"bfs", "dfs", "astar"} or depth_limit < 0 or max_expanded < 1:
+    if (method not in {"bfs", "dfs", "astar"} or type(depth_limit) is not int
+            or type(max_expanded) is not int or depth_limit < 0 or max_expanded < 1):
         raise ValueError("Invalid search method or limit.")
     begin = perf_counter()
     expanded = 0
@@ -111,17 +112,19 @@ PEERS = [tuple(j for j in range(81) if i != j and
          for i in range(81)]
 
 
-def solve_sudoku(board, max_branches=100000):
+def solve_sudoku(board, max_branches=100000, check_uniqueness=False):
     board = tuple(board)
     if len(board) != 81 or any(type(v) is not int or not 0 <= v <= 9 for v in board):
         raise ValueError("Sudoku uses exactly 81 digits from 0 through 9.")
     if any(v and any(board[j] == v for j in PEERS[i]) for i, v in enumerate(board)):
         raise ValueError("Conflicting Sudoku givens.")
-    if max_branches < 1:
-        raise ValueError("Branch limit must be positive.")
+    if type(max_branches) is not int or max_branches < 1 or type(check_uniqueness) is not bool:
+        raise ValueError("Branch limit must be a positive integer and uniqueness must be boolean.")
     begin = perf_counter()
     checks = pruned = branches = backtracks = 0
     limit = False
+    solutions = 0
+    solution = None
     domains = [{v} if v else set(range(1, 10)) for v in board]
 
     def ac3(dom, queue):
@@ -140,35 +143,40 @@ def solve_sudoku(board, max_branches=100000):
         return True
 
     def search(dom):
-        nonlocal branches, backtracks, limit
+        nonlocal branches, backtracks, limit, solutions, solution
         if not all(dom):
-            return None
+            return
         undecided = [i for i, values in enumerate(dom) if len(values) > 1]
         if not undecided:
-            return [next(iter(values)) for values in dom]
+            solutions += 1
+            if solution is None:
+                solution = [next(iter(values)) for values in dom]
+            return
         i = min(undecided, key=lambda k: len(dom[k]))
         for v in sorted(dom[i]):
             if branches >= max_branches:
                 limit = True
-                return None
+                return
             branches += 1
             copy = [d.copy() for d in dom]
             copy[i] = {v}
+            before = solutions
             if ac3(copy, deque((k, i) for k in PEERS[i])):
-                solution = search(copy)
-                if solution is not None:
-                    return solution
-            backtracks += 1
-            if limit:
-                return None
-        return None
+                search(copy)
+            if solutions == before:
+                backtracks += 1
+            if limit or solutions >= (2 if check_uniqueness else 1):
+                return
 
     valid = ac3(domains, deque((i, j) for i, peers in enumerate(PEERS) for j in peers))
-    solution = search(domains) if valid else None
+    if valid:
+        search(domains)
+    uniqueness = ("not-checked" if not check_uniqueness else "multiple" if solutions >= 2
+                  else "unknown" if limit else "unique" if solutions == 1 else "none")
     return {"status": "solved" if solution else "limit" if limit else "unsolvable",
             "solution": solution, "arc_checks": checks, "pruned": pruned,
-            "branches": branches, "backtracks": backtracks,
-            "elapsed_ms": (perf_counter() - begin) * 1000}
+            "branches": branches, "backtracks": backtracks, "solutions_found": solutions,
+            "uniqueness": uniqueness, "elapsed_ms": (perf_counter() - begin) * 1000}
 
 
 def main():
@@ -179,10 +187,11 @@ def main():
     puzzle.add_argument("--method", choices=["astar", "bfs", "dfs"], default="astar")
     sudoku = sub.add_parser("sudoku")
     sudoku.add_argument("--board", default=CLASSIC)
+    sudoku.add_argument("--check-uniqueness", action="store_true")
     args = parser.parse_args()
     try:
         digits = tuple(map(int, args.board.replace(".", "0")))
-        output = solve_puzzle(digits, args.method) if args.mode == "puzzle" else solve_sudoku(digits)
+        output = solve_puzzle(digits, args.method) if args.mode == "puzzle" else solve_sudoku(digits, check_uniqueness=args.check_uniqueness)
     except ValueError as exc:
         parser.error(str(exc))
     print(json.dumps(output, indent=2))
