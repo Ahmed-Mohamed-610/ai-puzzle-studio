@@ -8,9 +8,9 @@ A portfolio project by Ahmed Khater, developed from original Python 8-puzzle and
 
 ## Explore the lab
 
-- **8-puzzle:** compare breadth-first search (BFS), bounded depth-first search (DFS), and A* with a Manhattan distance heuristic. Try an editable starting board, a solvable shuffle, or a deliberately unsolvable state; see measured expansion counts, peak frontier, runtime, and an animated, navigable solution path.
-- **Sudoku:** configure any 9×9 board or choose one of three presets. AC-3 prunes inconsistent domains; MRV-guided backtracking propagates constraints on isolated copies. Inferred cells are visually distinguished from givens, with actual propagation logs and counters.
-- Both browser solvers run in a Web Worker. There is no server-side solver, login, analytics, or external API. Everything runs locally in the browser after the static assets load.
+- **8-puzzle:** compare breadth-first search (BFS), bounded depth-first search (DFS), and A* with a Manhattan distance heuristic. Try an editable starting board, a solvable shuffle, or a deliberately unsolvable state; see measured expansion counts, peak frontier, runtime, and an animated, navigable solution path. Select any successful method in the results table to replay that method’s path.
+- **Sudoku:** configure any 9×9 board or choose one of three presets. AC-3 prunes inconsistent domains; MRV-guided backtracking propagates constraints on isolated copies. Inferred cells are visually distinguished from givens, with actual propagation logs and counters, separate branch diagnostics, conflict highlighting, and optional uniqueness checking (up to two solutions).
+- Each browser solver runs in its own independently cancellable Web Worker. Switching tabs or resetting one does not cancel the other. There is no server-side solver, login, analytics, or external API. Everything runs locally in the browser after the static assets load.
 
 ## Run
 
@@ -27,7 +27,7 @@ Open http://localhost:8000. Serve over HTTP; opening the HTML file directly may 
 ```bash
 python python/puzzle_solver.py puzzle --method astar
 python python/puzzle_solver.py puzzle --method bfs --board 125340678
-python python/puzzle_solver.py sudoku
+python python/puzzle_solver.py sudoku --check-uniqueness
 ```
 
 `0` denotes the blank or unfilled cell. The original 8-puzzle goal is `012345678`, with blank at the top-left. JSON results contain actual paths/solutions, statuses and measured metrics.
@@ -44,7 +44,7 @@ For the original starting state `125340678`, the browser comparison produced:
 
 Expansion counts include the goal. The A* and BFS move counts are equal on this uniform-cost problem; A* expanded fewer nodes for this particular board. DFS is intentionally bounded and is not guaranteed to find the shortest solution (or find any within its cap). Tie-breaking can differ between JS and Python, so exact exploration counts may differ. Time depends on hardware and browser.
 
-The classic Sudoku preset was solved without a search branch after 9,372 arc checks and 408 prunes (51 additional values). More difficult presets use branching. This solver seeks the **first valid solution**, not a proof of uniqueness or an exhaustive enumerator. Both solvers explicitly report search-limit outcomes separately from proven impossibility.
+The classic Sudoku preset was solved without a search branch after 9,372 arc checks and 408 prunes (51 additional values). More difficult presets use branching. By default this solver seeks the **first valid solution**. With optional uniqueness checking enabled, it continues until it proves exactly one solution, discovers at least two, or reaches its branch cap. If the search is capped, uniqueness remains explicitly unknown even if a valid solution was found. Both solvers explicitly report search-limit outcomes separately from proven impossibility.
 
 ## Architecture
 
@@ -71,7 +71,7 @@ npm test
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Node 20+ required for JavaScript tests. Verified locally: **10 JavaScript tests and four Python tests passed**. No npm dependencies required.
+Node 20+ required for JavaScript tests. Verified locally: **13 JavaScript tests and six Python tests passed**. No npm dependencies required.
 
 Optional browser smoke test (requires Python Playwright and Chromium):
 
@@ -81,7 +81,7 @@ python -m playwright install chromium
 python tests/browser_smoke.py
 ```
 
-Alternatively set `CHROMIUM_PATH` to an installed Chromium binary. Verified actual Chromium at 1440×1100 desktop and 390×844 mobile: comparison, solution steps, unsolvable parity, Sudoku solution, conflicting inputs and no page errors or horizontal overflow. Tests capture real screenshots.
+Alternatively set `CHROMIUM_PATH` to an installed Chromium binary. Verified actual Chromium at 1440×1100 desktop and 390×844 mobile: comparison and per-strategy playback, stopping search, independent solver jobs, keyboard navigation, unsolvable parity, Sudoku uniqueness and conflicting inputs, and no page errors or horizontal overflow. Tests capture real screenshots.
 
 ## Screenshots
 
@@ -98,7 +98,7 @@ Alternatively set `CHROMIUM_PATH` to an installed Chromium binary. Verified actu
 
 - The original Manhattan calculation accepts integers consistently; A* skips stale queue entries and records parents per node.
 - Parity validation prevents expensive search of provably impossible 8-puzzle permutations.
-- BFS uses a queue head index, DFS a stack and A* a binary priority heap.
+- BFS uses a queue head index and clears consumed references, DFS a stack and A* a binary priority heap. Sparse arrays and invalid search limits are rejected.
 - Sudoku branches clone their domain state, preventing a failed forward check from corrupting the next candidate.
-- Metrics come from actual runs, not hard-coded interface values. The capped propagation trace does not cap the reported totals.
+- Metrics come from actual runs, not hard-coded interface values. Capped propagation and branch traces do not cap the reported totals; branch decisions remain visible even after the main trace fills.
 - Original local coursework files are preserved unchanged; this repository contains the corrected implementation and educational visualizer.

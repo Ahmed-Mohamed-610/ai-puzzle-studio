@@ -35,6 +35,25 @@ class TestPythonReference(unittest.TestCase):
             solve_sudoku([1] * 81)
         self.assertEqual(solve_sudoku([0] * 81, max_branches=1)["status"], "limit")
 
+    def test_sudoku_uniqueness_and_cap(self):
+        classic = solve_sudoku(list(map(int, CLASSIC)), check_uniqueness=True)
+        self.assertEqual(classic["uniqueness"], "unique")
+        empty = [0] * 81
+        first = solve_sudoku(empty)
+        multiple = solve_sudoku(empty, check_uniqueness=True)
+        self.assertEqual(multiple["uniqueness"], "multiple")
+        self.assertEqual(multiple["solutions_found"], 2)
+        capped = solve_sudoku(empty, max_branches=first["branches"], check_uniqueness=True)
+        self.assertEqual(capped["status"], "solved")
+        self.assertEqual(capped["uniqueness"], "unknown")
+        self.assertEqual(capped["solutions_found"], 1)
+
+    def test_strict_search_limits(self):
+        with self.assertRaises(ValueError):
+            solve_puzzle(ORIGINAL, depth_limit=2.5)
+        with self.assertRaises(ValueError):
+            solve_sudoku([0] * 81, check_uniqueness="yes")
+
 
 if __name__ == "__main__":
     unittest.main()
