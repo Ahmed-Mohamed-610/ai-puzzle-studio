@@ -1,5 +1,7 @@
 # AI Puzzle Studio
 
+[![Automated verification](https://github.com/Ahmed-Mohamed-610/ai-puzzle-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ahmed-Mohamed-610/ai-puzzle-studio/actions/workflows/ci.yml) · [Open live demo](https://ahmed-mohamed-610.github.io/portfolio/demos/ai-puzzle-studio/)
+
 **An interactive exploration of informed and uninformed search, constraint propagation, and reproducible algorithm metrics.**
 
 A portfolio project by Ahmed Khater, developed from original Python 8-puzzle and Sudoku coursework in Intelligent Systems. This revision keeps the underlying graph-search and constraint-satisfaction ideas, repairs the original heuristic and mutation pitfalls, provides a dependency-free Python reference and adds a fully client-side algorithm visualizer.
