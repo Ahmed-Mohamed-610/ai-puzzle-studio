@@ -1,0 +1,7 @@
+original/
+__pycache__/
+*.py[cod]
+node_modules/
+.DS_Store
+.browser/
+docs/screenshots/*.png
